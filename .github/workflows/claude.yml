@@ -1,0 +1,51 @@
+name: Claude Code
+
+# The @claude bot. Comment "@claude <request>" on any Issue or PR and Claude will
+# read it, branch, implement, run checks, fix failures, and open a PR (never merging).
+# Requires repo secret ANTHROPIC_API_KEY and GitHub Actions to be enabled/funded.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [opened]
+
+jobs:
+  claude:
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          trigger_phrase: "@claude"
+          prompt: |
+            Follow this protocol EXACTLY for the @claude request on this Issue or PR:
+            1. Read the full issue and its acceptance criteria.
+            2. Create a new branch (do not work on main).
+            3. Implement the requested change. Preserve existing functionality.
+            4. Run lint, typecheck, build, and tests.
+            5. Fix all failures before proceeding.
+            6. Commit and push the branch.
+            7. Open a pull request.
+            8. In the PR description include: a summary of the change, the lint/typecheck/build/test results, and a Vercel preview link if one is available.
+            9. Do NOT merge to main. Leave the PR open for human review.
